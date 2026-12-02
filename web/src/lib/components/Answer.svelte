@@ -13,7 +13,8 @@
 		toolCalls,
 		latencyMs,
 		model,
-		id
+		id,
+		testRun = false
 	}: {
 		answer: string;
 		refused: boolean;
@@ -22,6 +23,8 @@
 		latencyMs: number;
 		model: string;
 		id: string;
+		/** A recorded answer: its time is how long the model took in the test run, not how long this page took. */
+		testRun?: boolean;
 	} = $props();
 
 	let blocks = $derived(parseAnswer(answer, sources));
@@ -62,7 +65,9 @@
 		{/if}
 	{/each}
 
-	<p class="meta">{model} &nbsp; {formatSeconds(latencyMs)}</p>
+	<p class="meta">
+		{#if testRun}{model} took {formatSeconds(latencyMs)} in the test run{:else}{model} &nbsp; {formatSeconds(latencyMs)}{/if}
+	</p>
 
 	{#if toolCalls.length}
 		<details class="tools">

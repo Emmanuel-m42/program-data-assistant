@@ -8,6 +8,21 @@
 		if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('en-US') : String(v);
 		return String(v);
 	}
+
+	// A table wider than its card (a phone): say so, and fade its right edge until it's scrolled to the end.
+	let wider = $state(false);
+	let atEnd = $state(false);
+	function sideways(el: HTMLElement) {
+		const update = () => {
+			wider = el.scrollWidth > el.clientWidth + 2;
+			atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+		};
+		const ro = new ResizeObserver(update);
+		ro.observe(el);
+		el.addEventListener('scroll', update, { passive: true });
+		update();
+		return { destroy: () => { ro.disconnect(); el.removeEventListener('scroll', update); } };
+	}
 </script>
 
 <article class="card" class:highlighted id={`source-${index}`} tabindex="-1">
@@ -19,7 +34,8 @@
 				<span class="note">first {source.rows.length} of {source.row_count} rows</span>
 			{/if}
 		</header>
-		<div class="scroll">
+		{#if wider}<p class="swipe" aria-hidden="true">{source.columns.length} columns: scroll sideways for the rest →</p>{/if}
+		<div class="scroll" class:fade={wider && !atEnd} use:sideways>
 			<table>
 				<thead>
 					<tr>{#each source.columns as c (c)}<th scope="col">{c}</th>{/each}</tr>
@@ -87,6 +103,15 @@
 	.scroll {
 		overflow-x: auto;
 		max-width: 100%;
+	}
+	.scroll.fade {
+		mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+		-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+	}
+	.swipe {
+		margin: 0 0 0.3rem;
+		font-size: 0.72rem;
+		color: var(--ink-soft);
 	}
 	table {
 		border-collapse: collapse;

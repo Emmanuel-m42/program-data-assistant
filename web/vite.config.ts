@@ -5,10 +5,14 @@ import { sveltekit } from '@sveltejs/kit/vite';
 // PUBLIC_API_URL is baked in at build time. Unset or "demo" means demo mode: answers come from the
 // recorded runs in ../demo/recorded_runs.json and no API is called.
 const apiUrl = process.env.PUBLIC_API_URL ?? 'demo';
+// PUBLIC_HOME_URL, when set, puts a link back to the site hosting the demo in the header (ebot.vote
+// sets it to https://ebot.vote/). Unset: no link.
+const homeUrl = process.env.PUBLIC_HOME_URL ?? '';
 
 export default defineConfig({
 	define: {
-		__API_URL__: JSON.stringify(apiUrl)
+		__API_URL__: JSON.stringify(apiUrl),
+		__HOME_URL__: JSON.stringify(homeUrl)
 	},
 	server: {
 		fs: { allow: ['..'] } // the recorded runs live in the repo's demo/ folder
