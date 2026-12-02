@@ -2,12 +2,14 @@
 	import { tick } from 'svelte';
 	import { ask, CATEGORIES, CATEGORY_LABELS, DEMO, NoRecordedAnswer, recorded, type Answered } from '#lib/api.ts';
 	import Answer from '#lib/components/Answer.svelte';
+	import type { RecordedQuestion } from '#lib/types.ts';
 
 	interface Exchange {
 		id: string;
 		question: string;
 		status: 'loading' | 'done' | 'nomatch' | 'error';
 		answered?: Answered;
+		nearest?: RecordedQuestion[];
 		error?: string;
 		showBefore: boolean;
 	}
@@ -38,6 +40,7 @@
 		} catch (e) {
 			if (e instanceof NoRecordedAnswer) {
 				exchanges[i].status = 'nomatch';
+				exchanges[i].nearest = e.nearest;
 			} else {
 				exchanges[i].status = 'error';
 				exchanges[i].error = e instanceof Error ? e.message : String(e);
@@ -57,8 +60,12 @@
 
 <h1>Ask about the program</h1>
 <p class="lede">
-	Questions about the fictional Riverbend Votes canvass and Riverbend Registers drive. Every number in an answer links
-	to the rows or passage it came from.
+	Questions about the fictional Riverbend Votes canvass and Riverbend Registers drive.
+	{#if DEMO}
+		The answers were recorded in the test runs, so pick an example question, or type your own to get the closest recorded
+		one.
+	{/if}
+	Every number in an answer links to the rows or passage it came from.
 </p>
 
 <details class="panel suggestions" open={exchanges.length === 0}>
@@ -83,10 +90,17 @@
 				<p class="wait">Working on it{DEMO ? '' : '. The model can take a minute'}.</p>
 			{:else if ex.status === 'nomatch'}
 				<div class="panel note">
-					<p>
-						This demo only answers the example questions, and this one doesn't match any of them closely. Pick one
-						from the list above.
-					</p>
+					<p>This page only has the answers recorded in the test runs, and none of them is close to your question.</p>
+					{#if ex.nearest?.length}
+						<p class="try">The nearest ones:</p>
+						<ul class="nearest">
+							{#each ex.nearest as q (q.id)}
+								<li><button type="button" class="suggest" disabled={busy} onclick={() => submit(q.question)}>{q.question}</button></li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="try">Try one of the example questions above.</p>
+					{/if}
 				</div>
 			{:else if ex.status === 'error'}
 				<div class="panel note"><p>Something went wrong: {ex.error}</p></div>
@@ -94,7 +108,7 @@
 				{@const a = ex.answered}
 				<div class="panel">
 					{#if a.recorded && !a.matchedExactly}
-						<p class="matched">Closest example question: {a.recorded.question}</p>
+						<p class="matched">Closest recorded question: {a.recorded.question}</p>
 					{/if}
 					{#if a.recorded?.baseline}
 						<div class="toggle" role="group" aria-label="Which run to show">
@@ -112,6 +126,7 @@
 							toolCalls={b.tool_calls}
 							latencyMs={b.latency_ms}
 							model="qwen2.5:7b on CPU (baseline)"
+							testRun
 						/>
 					{:else}
 						{#if a.recorded && (a.recorded.eval.after?.pass ?? 1) < 1}
@@ -128,6 +143,7 @@
 							toolCalls={a.response.tool_calls}
 							latencyMs={a.response.latency_ms}
 							model={a.response.model.replace(/^ollama\//, '')}
+							testRun={DEMO}
 						/>
 					{/if}
 				</div>
@@ -142,7 +158,7 @@
 		id="question"
 		type="text"
 		bind:value={draft}
-		placeholder="Ask a question about the program"
+		placeholder={DEMO ? 'Type or pick a question' : 'Ask a question about the program'}
 		autocomplete="off"
 		maxlength="500"
 	/>
@@ -205,6 +221,18 @@
 	}
 	.note p {
 		margin: 0;
+	}
+	.note .try {
+		margin-top: 0.6rem;
+		font-size: 0.85rem;
+		color: var(--ink-soft);
+	}
+	.nearest {
+		list-style: none;
+		margin: 0.3rem 0 0;
+		padding: 0;
+		display: grid;
+		gap: 0.3rem;
 	}
 	.matched {
 		font-size: 0.8rem;

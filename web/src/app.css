@@ -69,6 +69,20 @@ a {
 	text-decoration: none;
 }
 
+/* The link back to the site hosting the demo (PUBLIC_HOME_URL), above the header; it scrolls away. */
+.home {
+	padding-top: 0.3rem;
+	font-size: 0.85rem;
+	background: var(--panel);
+}
+.home a {
+	display: inline-block;
+	padding: 0.35rem 0;
+	color: var(--accent);
+	text-decoration: none;
+	font-weight: 600;
+}
+
 nav {
 	display: flex;
 	gap: 0.25rem;

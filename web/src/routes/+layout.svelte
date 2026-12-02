@@ -14,12 +14,20 @@
 		{ href: resolve('/tested'), label: "How it's tested" }
 	];
 	const here = (href: string) => page.url.pathname.replace(/\/$/, '') === href.replace(/\/$/, '');
+	// A link back to the site hosting the demo, leaving the app (target _top). Not when the site already
+	// shows the app in a frame of its own: the site is right there around it.
+	const home = typeof __HOME_URL__ === 'string' ? __HOME_URL__ : '';
+	const framed = typeof window !== 'undefined' && window.top !== window.self;
+	const homeLabel = home ? new URL(home).hostname : '';
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+{#if home && !framed}
+	<div class="home"><div class="wrap"><a href={home} target="_top">← {homeLabel}</a></div></div>
+{/if}
 <header class="top">
 	<div class="wrap bar">
 		<a class="brand" href={resolve('/')}>Program data assistant</a>

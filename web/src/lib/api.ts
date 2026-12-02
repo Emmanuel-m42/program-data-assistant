@@ -1,7 +1,7 @@
 // Talks to the FastAPI backend, or in demo mode answers from the recorded runs bundled at build time.
 import recordedJson from '../../../demo/recorded_runs.json';
 import officesJson from './demo/offices.json';
-import { matchQuestion } from './match';
+import { matchQuestion, nearest } from './match';
 import type { AskResponse, EvalsResponse, OfficesResponse, RecordedQuestion, RecordedRuns } from './types';
 
 export const API_URL: string = typeof __API_URL__ === 'string' ? __API_URL__ : 'demo';
@@ -15,7 +15,15 @@ export interface Answered {
 	matchedExactly?: boolean;
 }
 
-export class NoRecordedAnswer extends Error {}
+/** Demo mode: nothing recorded is close enough to answer; `nearest` are the questions to offer instead. */
+export class NoRecordedAnswer extends Error {
+	constructor(
+		question: string,
+		readonly nearest: RecordedQuestion[] = []
+	) {
+		super(question);
+	}
+}
 
 function fromRecorded(q: RecordedQuestion, typed: string): AskResponse {
 	return {
@@ -38,7 +46,7 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
 export async function ask(question: string): Promise<Answered> {
 	if (DEMO) {
 		const m = matchQuestion(question, recorded.questions);
-		if (!m) throw new NoRecordedAnswer(question);
+		if (!m) throw new NoRecordedAnswer(question, nearest(question, recorded.questions));
 		return { response: fromRecorded(m.question, question), recorded: m.question, matchedExactly: m.exact };
 	}
 	const response = await getJson<AskResponse>('/ask', {
