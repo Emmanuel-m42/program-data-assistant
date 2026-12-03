@@ -19,6 +19,10 @@
 	const home = typeof __HOME_URL__ === 'string' ? __HOME_URL__ : '';
 	const framed = typeof window !== 'undefined' && window.top !== window.self;
 	const homeLabel = home ? new URL(home).hostname : '';
+	// In a frame, moving between pages replaces the history entry instead of adding one: the frame
+	// shares the hosting page's history, and its Back (a phone's back button, or the site's close
+	// button that goes back) must leave the demo, not step back through the app's pages.
+	if (framed) document.body.setAttribute('data-sveltekit-replacestate', '');
 </script>
 
 <svelte:head>
