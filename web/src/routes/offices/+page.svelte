@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { offices } from '#lib/api.ts';
+	import { program } from '#lib/program.svelte.ts';
+	import { PROGRAMS } from '#lib/programs.ts';
 	import type { OfficeSummary, OfficesResponse } from '#lib/types.ts';
 
 	let data = $state<OfficesResponse | null>(null);
@@ -39,7 +41,8 @@
 
 <svelte:head><title>Offices: Program data assistant</title></svelte:head>
 
-<h1>Offices</h1>
+<p class="kicker">{PROGRAMS[program.key].label}</p>
+<h1>{PROGRAMS[program.key].name} offices</h1>
 <p class="lede">
 	Straight from the program's metric views, no model involved.{#if data}{' '}Data through {data.as_of}.{/if}
 </p>
@@ -64,6 +67,7 @@
 
 	{#if current}
 		<div class="grid" id="office-panel" role="tabpanel" tabindex="0" aria-labelledby={`tab-${active}`}>
+			{#if program.key === 'canvass'}
 			<div class="panel">
 				<h2>Door pace</h2>
 				<dl>
@@ -93,7 +97,15 @@
 			</div>
 
 			<div class="panel">
-				<h2>Voter registration</h2>
+				<h2>QC this week</h2>
+				<dl>
+					<dt>Flags</dt><dd>{num(current.qc_this_week.flags)}</dd>
+					<dt>Flags per 100 shifts</dt><dd>{num(current.qc_this_week.flags_per_100_shifts, 1)}</dd>
+				</dl>
+			</div>
+			{:else}
+			<div class="panel">
+				<h2>Card pace</h2>
 				<dl>
 					<dt>Card goal</dt><dd>{num(current.registration.card_goal)}</dd>
 					<dt>Valid cards</dt><dd>{num(current.registration.valid_cards)} ({num(current.registration.duplicate_cards)} duplicates removed)</dd>
@@ -105,14 +117,7 @@
 					</dd>
 				</dl>
 			</div>
-
-			<div class="panel">
-				<h2>QC this week</h2>
-				<dl>
-					<dt>Flags</dt><dd>{num(current.qc_this_week.flags)}</dd>
-					<dt>Flags per 100 shifts</dt><dd>{num(current.qc_this_week.flags_per_100_shifts, 1)}</dd>
-				</dl>
-			</div>
+			{/if}
 		</div>
 	{/if}
 {:else}

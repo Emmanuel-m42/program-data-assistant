@@ -2,6 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { DEMO } from '#lib/api.ts';
+	import { program, setProgram } from '#lib/program.svelte.ts';
+	import { PROGRAM_KEYS, PROGRAMS } from '#lib/programs.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import '../app.css';
@@ -23,6 +25,13 @@
 	// shares the hosting page's history, and its Back (a phone's back button, or the site's close
 	// button that goes back) must leave the demo, not step back through the app's pages.
 	if (framed) document.body.setAttribute('data-sveltekit-replacestate', '');
+
+	// The program switch, on the pages that show one program at a time (not the eval page, which
+	// covers both). The whole app takes the program's colour, so it's clear which one is on screen.
+	const showSwitch = $derived(!here(resolve('/tested')));
+	$effect(() => {
+		document.documentElement.dataset.program = program.key;
+	});
 </script>
 
 <svelte:head>
@@ -41,6 +50,16 @@
 			{/each}
 		</nav>
 	</div>
+	{#if showSwitch}
+		<div class="wrap program-row">
+			<span class="program-label" id="program-label">Program</span>
+			<div class="program-switch" role="group" aria-labelledby="program-label">
+				{#each PROGRAM_KEYS as p (p)}
+					<button type="button" aria-pressed={program.key === p} onclick={() => setProgram(p)}>{PROGRAMS[p].label}</button>
+				{/each}
+			</div>
+		</div>
+	{/if}
 </header>
 
 <main class="wrap">
