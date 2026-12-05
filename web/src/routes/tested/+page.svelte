@@ -37,8 +37,7 @@
 
 <svelte:head><title>How it's tested: Program data assistant</title></svelte:head>
 
-<h1>How it's tested</h1>
-
+<div class="board">
 {#if error}
 	<p class="panel">Couldn't load the eval results: {error}</p>
 {:else if data}
@@ -230,10 +229,27 @@
 {:else}
 	<p class="lede">Loading.</p>
 {/if}
+</div>
 
 <style>
+	/* The dashboards' look: Rajdhani headings in dark teal, white square panels, small caps column labels. */
+	.board {
+		max-width: 60rem;
+		padding: 0.9rem 1rem 1.5rem;
+		font-family: var(--body);
+	}
+	.board h2 {
+		font-size: 22px;
+	}
+	.headline {
+		border-top: 6px solid var(--teal);
+	}
 	.headline .big {
-		font-size: clamp(1.35rem, 5vw, 2rem);
+		font-family: var(--display);
+		color: var(--good);
+	}
+	.headline .big {
+		font-size: clamp(1.2rem, 4vw, 1.6rem);
 		font-weight: 700;
 		margin: 0;
 		line-height: 1.1;
@@ -267,10 +283,19 @@
 		border-bottom: 1px solid var(--line);
 		vertical-align: top;
 	}
+	table {
+		border: 1px solid var(--line);
+	}
 	thead th {
-		color: var(--ink-soft);
-		font-weight: 600;
+		background: var(--tint);
+		color: var(--teal-dark);
+		font-family: var(--display);
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
 		white-space: nowrap;
+		vertical-align: bottom;
 	}
 	.scores td {
 		font-variant-numeric: tabular-nums;
@@ -303,7 +328,10 @@
 	}
 	.mlabel {
 		margin: 0 0 0.35rem;
-		font-weight: 600;
+		font-family: var(--display);
+		font-size: 16px;
+		font-weight: 700;
+		color: var(--teal-dark);
 	}
 	.metric dl {
 		display: grid;

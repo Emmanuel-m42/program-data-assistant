@@ -1,24 +1,44 @@
+/* The look of the dashboards on ebot.vote, which show this app next to them: a dark teal sidebar,
+   a teal title bar, square corners, Rajdhani for headings, labels and buttons, IBM Plex Sans for
+   reading and IBM Plex Mono for code. Fonts are bundled (no requests to a font service). */
+@import '@fontsource/rajdhani/latin-500.css';
+@import '@fontsource/rajdhani/latin-600.css';
+@import '@fontsource/rajdhani/latin-700.css';
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+
 :root {
-	--ink: #1d2328;
-	--ink-soft: #56616b;
-	--bg: #f7f7f5;
+	--teal: #0d8b8b;
+	--teal-dark: #064f50;
+	--side: #064f50;
+	--tint: #eef6f6;
+	--ink: #202124;
+	--ink-soft: #5f6368;
+	--bg: #f4f6f8;
 	--panel: #ffffff;
-	--line: #dcdfe2;
+	--line: #e0e0e0;
 	--chip: #eef1f3;
 	--code: #f1f3f5;
-	--accent: #1f5f8b;
-	--accent-soft: #cfe1ee;
-	--warn: #9a4b00;
-	--good: #2f6f3a;
-	--bad: #9b2c2c;
-	--mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+	--warn: #8a5a00;
+	--good: #38761d;
+	--bad: #cc0000;
+	--display: 'Rajdhani', 'Arial Narrow', sans-serif;
+	--body: 'IBM Plex Sans', system-ui, sans-serif;
+	--mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+	/* The program on screen: teal for door to door canvassing, purple for voter registration. */
+	--accent: #0d8b8b;
+	--accent-dark: #064f50;
+	--accent-soft: #e2f1f1;
 	color-scheme: light;
 }
 
-/* Each program has its own colour: blue for door to door canvassing, purple for voter registration. */
 :root[data-program='registration'] {
-	--accent: #6b3f8f;
-	--accent-soft: #e7ddf0;
+	--accent: #7b3f8c;
+	--accent-dark: #5a2a68;
+	--accent-soft: #f1e7f4;
 }
 
 * {
@@ -33,164 +53,42 @@ body {
 	margin: 0;
 	background: var(--bg);
 	color: var(--ink);
-	font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	font: 15px/1.5 var(--body);
 }
 
-a {
-	color: var(--accent);
-}
-
-:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
-.wrap {
-	max-width: 52rem;
-	margin: 0 auto;
-	padding: 0 1rem;
-}
-
-.top {
-	background: var(--panel);
-	border-bottom: 1px solid var(--line);
-	position: sticky;
-	top: 0;
-	z-index: 5;
-}
-
-.bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.25rem 1rem;
-	padding-top: 0.6rem;
-	padding-bottom: 0.6rem;
-}
-
-.brand {
-	font-weight: 600;
-	color: var(--ink);
-	text-decoration: none;
-}
-
-/* The link back to the site hosting the demo (PUBLIC_HOME_URL), above the header; it scrolls away. */
-.home {
-	padding-top: 0.3rem;
-	font-size: 0.85rem;
-	background: var(--panel);
-}
-.home a {
-	display: inline-block;
-	padding: 0.35rem 0;
-	color: var(--accent);
-	text-decoration: none;
-	font-weight: 600;
-}
-
-nav {
-	display: flex;
-	gap: 0.25rem;
-	flex-wrap: wrap;
-}
-
-nav a {
-	text-decoration: none;
-	color: var(--ink-soft);
-	padding: 0.3rem 0.55rem;
-	border-radius: 6px;
-	font-size: 0.92rem;
-}
-
-nav a[aria-current='page'] {
-	color: var(--accent);
-	background: var(--accent-soft);
-}
-
-/* The program switch: a row of its own under the brand and links, both choices always in view. */
-.program-row {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-	padding-bottom: 0.6rem;
-}
-.program-label {
-	font-size: 0.8rem;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	color: var(--ink-soft);
-}
-.program-switch {
-	display: flex;
-	padding: 3px;
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: var(--chip);
-}
-.program-switch button {
-	min-height: 2.25rem;
-	padding: 0.35rem 1rem;
-	border: 0;
-	border-radius: 7px;
-	background: transparent;
-	color: var(--ink-soft);
-	font-weight: 600;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		background 0.2s,
-		color 0.2s;
-}
-.program-switch button[aria-pressed='true'] {
-	background: var(--accent);
-	color: #fff;
-}
-.program-switch button:not([aria-pressed='true']):hover {
-	background: var(--panel);
-	color: var(--ink);
-}
-/* Phones: the switch spans the row, half each, with no label. */
-@media (max-width: 34rem) {
-	.program-label {
-		display: none;
-	}
-	.program-switch {
-		flex: 1;
-	}
-	.program-switch button {
-		flex: 1 1 0;
-		padding: 0.35rem 0.5rem;
-		white-space: normal;
-		line-height: 1.2;
-	}
-}
-
-/* The program on screen, above a page's heading. */
-.kicker {
-	margin: 0 0 0.2rem;
-	font-size: 0.8rem;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	font-family: var(--display);
 	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-	color: var(--accent);
-}
-
-main.wrap {
-	padding-top: 1.25rem;
-	padding-bottom: 2rem;
-	min-height: 70vh;
-}
-
-h1 {
-	font-size: 1.35rem;
-	margin: 0 0 0.5rem;
+	line-height: 1.15;
+	color: var(--teal-dark);
 }
 
 h2 {
-	font-size: 1.05rem;
+	font-size: 1.3rem;
 	margin: 1.5rem 0 0.5rem;
+}
+
+a {
+	color: var(--teal-dark);
+}
+
+:focus-visible {
+	outline: 2px solid var(--teal);
+	outline-offset: 2px;
+}
+
+button {
+	font: inherit;
+}
+
+code,
+pre {
+	font-family: var(--mono);
 }
 
 .lede {
@@ -198,19 +96,28 @@ h2 {
 	margin-top: 0;
 }
 
+/* A white panel with a thin line, square like the dashboards' panels. */
 .panel {
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 10px;
-	padding: 0.9rem 1rem;
+	padding: 0.8rem 0.9rem;
 }
 
-.foot {
+/* A small caps label in Rajdhani, the dashboards' section and column labels. */
+.label {
+	font-family: var(--display);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
 	color: var(--ink-soft);
-	font-size: 0.8rem;
-	padding-bottom: 2rem;
 }
 
-button {
-	font: inherit;
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
 }

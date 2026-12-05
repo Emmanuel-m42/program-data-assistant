@@ -141,9 +141,11 @@
 	}
 	summary {
 		cursor: pointer;
-		font-size: 0.85rem;
-		color: var(--ink-soft);
 		padding: 0.25rem 0;
+		font-family: var(--display);
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--teal-dark);
 	}
 	summary:focus-visible {
 		outline: 2px solid var(--accent);
