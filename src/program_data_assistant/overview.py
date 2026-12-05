@@ -65,14 +65,13 @@ def main() -> None:
 
 
 def views(conn, corpus_dir: Path = db.REPO / "corpus") -> dict:
-    """Every office view and its *_total, all rows, plus the documents split on their headings: what get_view and
+    """Every view get_view reads, all rows, plus the documents split on their headings: what get_view and
     search_documents read, for a host without Postgres (the voice agent on ebot.vote)."""
     from .retrieval import load_corpus
-    from .tools import _OFFICE_VIEWS, DATA_END, DATA_START, VIEW_NOTES, VIEWS
+    from .tools import DATA_END, DATA_START, VIEW_NOTES, VIEWS
 
-    names = [v for v in VIEWS if v in _OFFICE_VIEWS or v.removesuffix("_total") in _OFFICE_VIEWS]
     out = {}
-    for v in names:
+    for v in VIEWS:
         cur = conn.execute(f"SELECT * FROM {v} ORDER BY {VIEWS[v]}")
         out[v] = {"note": VIEW_NOTES[v], "columns": [d.name for d in cur.description],
                   "rows": [[_plain(x) for x in r] for r in cur.fetchall()]}

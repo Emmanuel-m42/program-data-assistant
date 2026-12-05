@@ -2,13 +2,13 @@ import json
 
 from program_data_assistant import db
 from program_data_assistant.overview import views
-from program_data_assistant.tools import _OFFICE_VIEWS, Toolbox
+from program_data_assistant.tools import VIEWS, Toolbox
 
 
 def test_views_export_matches_get_view_and_is_current():
     with db.connect_reader() as conn:
         data = views(conn)
-    assert set(data["views"]) == set(_OFFICE_VIEWS) | {f"{v}_total" for v in _OFFICE_VIEWS}
+    assert set(data["views"]) == set(VIEWS)
     daily = data["views"]["v_daily_doors"]
     r = Toolbox().run("get_view", {"view": "v_daily_doors"})
     assert daily["columns"] == r.columns
