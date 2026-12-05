@@ -24,6 +24,7 @@ npm run build          # static site in build/
 ## How it's built
 
 - `adapter-static` with an `index.html` fallback, so `build/` can be served by any static host.
+- A switch in the header picks the program, Door to door canvassing (Riverbend Votes, the GOTV canvass) or Voter registration (Riverbend Registers). The Ask page shows that program's questions and keeps a conversation per program, and the Offices page its numbers. Registration questions are the `VR rate` category and any question about registrations (`src/lib/programs.ts`). The pick is kept in the browser, and `?program=registration` or `?program=canvass` opens on one.
 - Answers are parsed into tokens (paragraphs, bullets, bold, code, citations) and rendered as text nodes, never as HTML, so nothing in an answer can inject markup.
 - A citation like `[table:v_office_pace]` links to the rows source for that table; `[doc:qc-rules#gaps]` links to that passage.
 - Plain CSS, no UI framework.

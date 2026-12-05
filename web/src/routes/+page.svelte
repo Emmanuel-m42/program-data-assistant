@@ -2,6 +2,8 @@
 	import { tick } from 'svelte';
 	import { ask, CATEGORIES, CATEGORY_LABELS, DEMO, NoRecordedAnswer, recorded, type Answered } from '#lib/api.ts';
 	import Answer from '#lib/components/Answer.svelte';
+	import { program } from '#lib/program.svelte.ts';
+	import { programOf, PROGRAMS, type ProgramKey } from '#lib/programs.ts';
 	import type { RecordedQuestion } from '#lib/types.ts';
 
 	interface Exchange {
@@ -14,36 +16,45 @@
 		showBefore: boolean;
 	}
 
-	let exchanges: Exchange[] = $state([]);
+	// One conversation per program; the switch in the header picks which one is on screen.
+	let threads: Record<ProgramKey, Exchange[]> = $state({ canvass: [], registration: [] });
 	let draft = $state('');
 	let busy = $state(false);
 	let n = 0;
 
-	const grouped = CATEGORIES.map((c) => ({
-		category: c,
-		questions: recorded.questions.filter((q) => q.category === c)
-	})).filter((g) => g.questions.length);
+	const exchanges = $derived(threads[program.key]);
+	const info = $derived(PROGRAMS[program.key]);
+	const pool = $derived(recorded.questions.filter((q) => programOf(q) === program.key));
+	const grouped = $derived(
+		CATEGORIES.map((c) => ({
+			category: c,
+			questions: pool.filter((q) => q.category === c)
+		})).filter((g) => g.questions.length)
+	);
 
 	async function submit(question: string) {
 		const q = question.trim();
 		if (q.length < 3 || busy) return;
 		busy = true;
 		draft = '';
+		// The answer lands in the conversation it was asked in, even if the program is switched meanwhile.
+		const thread = threads[program.key];
+		const asked = pool;
 		const ex: Exchange = { id: `ex${++n}`, question: q, status: 'loading', showBefore: false };
-		exchanges.push(ex);
-		const i = exchanges.length - 1;
+		thread.push(ex);
+		const i = thread.length - 1;
 		await tick();
 		document.getElementById(ex.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		try {
-			exchanges[i].answered = await ask(q);
-			exchanges[i].status = 'done';
+			thread[i].answered = await ask(q, asked);
+			thread[i].status = 'done';
 		} catch (e) {
 			if (e instanceof NoRecordedAnswer) {
-				exchanges[i].status = 'nomatch';
-				exchanges[i].nearest = e.nearest;
+				thread[i].status = 'nomatch';
+				thread[i].nearest = e.nearest;
 			} else {
-				exchanges[i].status = 'error';
-				exchanges[i].error = e instanceof Error ? e.message : String(e);
+				thread[i].status = 'error';
+				thread[i].error = e instanceof Error ? e.message : String(e);
 			}
 		} finally {
 			busy = false;
@@ -58,9 +69,10 @@
 
 <svelte:head><title>Program data assistant</title></svelte:head>
 
-<h1>Ask about the program</h1>
+<p class="kicker">{info.label}</p>
+<h1>Ask about {info.name}</h1>
 <p class="lede">
-	Questions about the fictional Riverbend Votes canvass and Riverbend Registers drive.
+	Questions about {info.name}, a fictional {info.kind}.
 	{#if DEMO}
 		The answers were recorded in the test runs, so pick an example question, or type your own to get the closest recorded
 		one.
@@ -90,7 +102,10 @@
 				<p class="wait">Working on it{DEMO ? '' : '. The model can take a minute'}.</p>
 			{:else if ex.status === 'nomatch'}
 				<div class="panel note">
-					<p>This page only has the answers recorded in the test runs, and none of them is close to your question.</p>
+					<p>
+						This page only has the answers recorded in the test runs, and none of the {info.label.toLowerCase()} ones is close
+						to your question.
+					</p>
 					{#if ex.nearest?.length}
 						<p class="try">The nearest ones:</p>
 						<ul class="nearest">
@@ -205,7 +220,7 @@
 		margin: 1.25rem 0;
 	}
 	.exchange {
-		scroll-margin-top: 4.5rem;
+		scroll-margin-top: 8.5rem; /* below the sticky header and its program switch */
 		min-width: 0;
 	}
 	.exchange .panel {

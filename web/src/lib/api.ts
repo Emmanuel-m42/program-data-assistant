@@ -43,10 +43,11 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
 	return (await r.json()) as T;
 }
 
-export async function ask(question: string): Promise<Answered> {
+/** Demo mode answers only from `pool`, the recorded questions of the program on screen. */
+export async function ask(question: string, pool: RecordedQuestion[] = recorded.questions): Promise<Answered> {
 	if (DEMO) {
-		const m = matchQuestion(question, recorded.questions);
-		if (!m) throw new NoRecordedAnswer(question, nearest(question, recorded.questions));
+		const m = matchQuestion(question, pool);
+		if (!m) throw new NoRecordedAnswer(question, nearest(question, pool));
 		return { response: fromRecorded(m.question, question), recorded: m.question, matchedExactly: m.exact };
 	}
 	const response = await getJson<AskResponse>('/ask', {
