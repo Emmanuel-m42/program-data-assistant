@@ -17,6 +17,8 @@ npm run build          # static site in build/
 `PUBLIC_API_URL` is read at build (and dev) time.
 
 - Unset or `demo`: demo mode. Answers come from the recorded runs in `../demo/recorded_runs.json`. A typed question is matched to the closest recorded question (exact text first, then shared words and keywords); anything else gets a note that the demo only has the listed questions. Office numbers come from `src/lib/demo/offices.json`, exported from the database with `uv run pda-offices`. No network calls.
+
+`/offices?office=Northside` opens on that office's tab. `src/lib/demo/views.json` (`uv run pda-views`) holds every office view and its total, all rows, plus the documents split on their headings; the app doesn't use it. It is for hosts without Postgres: the voice agent on ebot.vote answers `get_view` and `search_documents` from it.
 - Set to the API's address, for example `PUBLIC_API_URL=http://localhost:8000 npm run dev`: live mode. The app calls `POST /ask`, `GET /offices` and `GET /evals` (see `../docs/api.md`). Start the API with `PDA_CORS_ORIGINS=http://localhost:5173 uv run uvicorn program_data_assistant.api:app` from the repo root.
 
 ## How it's built
