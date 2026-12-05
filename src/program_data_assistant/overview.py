@@ -64,6 +64,36 @@ def main() -> None:
     print(f"wrote {args.out}")
 
 
+def views(conn, corpus_dir: Path = db.REPO / "corpus") -> dict:
+    """Every view get_view reads, all rows, plus the documents split on their headings: what get_view and
+    search_documents read, for a host without Postgres (the voice agent on ebot.vote)."""
+    from .retrieval import load_corpus
+    from .tools import DATA_END, DATA_START, VIEW_NOTES, VIEWS
+
+    out = {}
+    for v in VIEWS:
+        cur = conn.execute(f"SELECT * FROM {v} ORDER BY {VIEWS[v]}")
+        out[v] = {"note": VIEW_NOTES[v], "columns": [d.name for d in cur.description],
+                  "rows": [[_plain(x) for x in r] for r in cur.fetchall()]}
+    docs = [{"id": c.chunk_id, "title": c.title, "heading": c.heading, "text": c.text}
+            for *_, chunks in load_corpus(corpus_dir) for c in chunks]
+    return {"data_start": DATA_START, "data_end": DATA_END, "views": out, "documents": docs}
+
+
+def views_main() -> None:
+    """Write the views and documents to a JSON file."""
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Export the office views and documents as JSON.")
+    ap.add_argument("--out", default=str(db.REPO / "web" / "src" / "lib" / "demo" / "views.json"))
+    args = ap.parse_args()
+    with db.connect_reader() as conn:
+        data = views(conn)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    print(f"wrote {args.out}: {len(data['views'])} views, {len(data['documents'])} document sections")
+
+
 def recorded(path: Path = RECORDED) -> dict:
     return json.loads(path.read_text())
 

@@ -6,8 +6,15 @@
 	let error = $state('');
 	let active = $state('All offices');
 
+	// ?office=Northside opens on that office's tab (the voice agent on ebot.vote links here).
+	const asked = new URLSearchParams(location.search).get('office')?.toLowerCase();
+
 	offices()
-		.then((d) => (data = d))
+		.then((d) => {
+			data = d;
+			const match = d.offices.find((o: OfficeSummary) => o.office.toLowerCase() === asked);
+			if (match) active = match.office;
+		})
 		.catch((e) => (error = e instanceof Error ? e.message : String(e)));
 
 	let current: OfficeSummary | undefined = $derived(data?.offices.find((o: OfficeSummary) => o.office === active));
