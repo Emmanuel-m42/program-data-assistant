@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { ask, CATEGORIES, DEMO, NoRecordedAnswer, recorded, type Answered } from '#lib/api.ts';
-	import { categoryStyle, shortLabel } from '#lib/chips.ts';
 	import Answer from '#lib/components/Answer.svelte';
 	import { program } from '#lib/program.svelte.ts';
 	import { programOf, PROGRAMS, type ProgramKey } from '#lib/programs.ts';
@@ -10,7 +9,7 @@
 	interface Exchange {
 		id: string;
 		question: string;
-		qid?: string; // the recorded question a chip asked
+		qid?: string; // the recorded question that answered it
 		status: 'loading' | 'done' | 'nomatch' | 'error';
 		answered?: Answered;
 		nearest?: RecordedQuestion[];
@@ -28,7 +27,7 @@
 	const exchanges = $derived(threads[program.key]);
 	const info = $derived(PROGRAMS[program.key]);
 	const pool = $derived(recorded.questions.filter((q) => programOf(q) === program.key));
-	// The chips, grouped by kind of question; a question already asked in this chat leaves the row.
+	// The suggested questions in the evals' category order; one already answered in this chat leaves the row.
 	const asked = $derived(new Set(exchanges.map((e) => e.qid)));
 	const chips = $derived(
 		CATEGORIES.flatMap((c) => pool.filter((q) => q.category === c)).concat(
@@ -55,6 +54,7 @@
 		try {
 			const [answered] = await Promise.all([ask(q, from), pause()]);
 			thread[i].answered = answered;
+			thread[i].qid = answered.recorded?.id ?? qid;
 			thread[i].status = 'done';
 		} catch (e) {
 			if (e instanceof NoRecordedAnswer) {
@@ -135,8 +135,8 @@
 
 	<div class="log" bind:this={log} aria-live="polite">
 		<div class="msg bot note">
-			Ask me about {info.name}, a {info.kind}. Pick a question below: I answer from the program's data and documents,
-			and every number links to the rows or passage it came from.
+			Ask me about {info.name}, a {info.kind}. Pick a question below or type your own: I answer from the program's data
+			and documents, and every number links to the rows or passage it came from.
 			<span class="data-note">
 				Everything here is fictional, and the answers were recorded from a real model in the test runs.
 			</span>
@@ -147,14 +147,27 @@
 				<div class="msg bot typing" aria-label="The assistant is answering"><i></i><i></i><i></i></div>
 			{:else if ex.status === 'nomatch'}
 				<div class="msg bot note">
-					None of the recorded {info.label.toLowerCase()} answers is close to that.
-					{#if ex.nearest?.length}The nearest: {ex.nearest.map((q) => shortLabel(q)).join(', ')}.{/if}
+					This demo only has the answers recorded in the test runs, and none of the {info.label.toLowerCase()} ones is
+					close to your question.
+					{#if ex.nearest?.length}
+						The nearest ones:
+						<span class="nearest">
+							{#each ex.nearest as q (q.id)}
+								<button type="button" class="pill" disabled={busy} onclick={() => submit(q.question, q.id)}>{q.question}</button>
+							{/each}
+						</span>
+					{:else}
+						Try one of the suggested questions below.
+					{/if}
 				</div>
 			{:else if ex.status === 'error'}
 				<div class="msg bot note">Something went wrong: {ex.error}</div>
 			{:else if ex.answered}
 				{@const a = ex.answered}
 				<div class="msg bot answer" class:refused={a.response.refused}>
+					{#if a.recorded && !a.matchedExactly}
+						<p class="matched">The closest recorded question: “{a.recorded.question}”</p>
+					{/if}
 					{#if a.recorded?.baseline}
 						<div class="toggle" role="group" aria-label="Which run to show">
 							<button type="button" aria-pressed={!ex.showBefore} onclick={() => (ex.showBefore = false)}>Current</button>
@@ -206,11 +219,7 @@
 		{#if chips.length}
 			<div class="chips" bind:this={row} onscroll={measure} role="group" aria-label="Suggested questions">
 				{#each chips as q (q.id)}
-					{@const c = categoryStyle(q.category)}
-					<button type="button" class="chip" style:--cat={c.color} title={q.question} disabled={busy} onclick={() => submit(q.question, q.id)}>
-						<span class="cat">{c.label}</span>
-						<span class="words">{shortLabel(q)}</span>
-					</button>
+					<button type="button" class="pill" disabled={busy} onclick={() => submit(q.question, q.id)}>{q.question}</button>
 				{/each}
 			</div>
 			{#if !atStart}<button type="button" class="page prev" aria-label="Earlier questions" onclick={() => page(-1)}>‹</button>{/if}
@@ -220,14 +229,12 @@
 		{/if}
 	</div>
 
-	{#if !DEMO}
-		<!-- Live mode only: the recorded demo answers chips, not typed questions. -->
-		<form class="ask" onsubmit={onSubmit}>
-			<label for="question" class="visually-hidden">Question</label>
-			<input id="question" type="text" bind:value={draft} placeholder="Ask a question about the program" autocomplete="off" maxlength="500" />
-			<button type="submit" disabled={busy || draft.trim().length < 3}>Ask</button>
-		</form>
-	{/if}
+	<!-- In demo mode a typed question gets the closest recorded answer, or an honest note when none is close. -->
+	<form class="ask" onsubmit={onSubmit}>
+		<label for="question" class="visually-hidden">Ask your own question</label>
+		<input id="question" type="text" bind:value={draft} placeholder={`Ask about ${info.name}`} autocomplete="off" maxlength="500" />
+		<button type="submit" disabled={busy || draft.trim().length < 3}>Send</button>
+	</form>
 </div>
 
 <style>
@@ -413,7 +420,7 @@
 		color: #fff;
 	}
 
-	/* Suggested questions: one row that scrolls sideways, each chip in its kind's colour. */
+	/* Suggested questions: one row that scrolls sideways, then the text box. */
 	.suggest {
 		position: relative;
 		min-width: 0;
@@ -477,49 +484,49 @@
 		align-items: stretch;
 		gap: 0.45rem;
 		overflow-x: auto;
-		padding: 0.1rem 1rem 0.7rem;
+		padding: 0.1rem 1rem 0.6rem;
 		scrollbar-width: thin;
+		scrollbar-color: var(--accent) #eef1f2;
 	}
-	.chip {
-		display: grid;
+	/* The full question in a plain rounded pill, all one style, as on the VAN demo. */
+	.pill {
 		flex: 0 0 auto;
-		align-content: center;
-		gap: 1px;
-		max-width: 220px;
-		min-height: 44px;
-		padding: 0.3rem 0.9rem 0.35rem;
-		border: 1px solid color-mix(in srgb, var(--cat) 45%, #fff);
-		border-left: 4px solid var(--cat);
-		background: color-mix(in srgb, var(--cat) 6%, #fff);
+		max-width: 280px;
+		min-height: 36px;
+		padding: 0.4rem 0.95rem;
+		border: 1px solid color-mix(in srgb, var(--accent) 40%, #fff);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent) 5%, #fff);
 		color: var(--ink);
+		font-family: var(--body);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.35;
 		text-align: left;
+		white-space: normal;
 		cursor: pointer;
 		transition:
 			background-color 0.15s,
 			border-color 0.15s;
 	}
-	.chip:hover:not(:disabled) {
-		border-color: var(--cat);
-		background: color-mix(in srgb, var(--cat) 14%, #fff);
+	.pill:hover:not(:disabled) {
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 12%, #fff);
 	}
-	.chip:disabled {
+	.pill:disabled {
 		opacity: 0.5;
 		cursor: default;
 	}
-	.chip .cat {
-		font-family: var(--display);
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		line-height: 1.1;
-		text-transform: uppercase;
-		color: var(--cat);
+	.nearest {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		margin-top: 0.45rem;
 	}
-	.chip .words {
-		font-family: var(--body);
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 1.3;
+	.matched {
+		margin: 0 0 0.5rem;
+		font-size: 12.5px;
+		color: var(--ink-soft);
 	}
 	/* Fades and arrows at the row's ends. */
 	.suggest::before,
