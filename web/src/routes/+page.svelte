@@ -306,7 +306,8 @@
 		gap: 0.7rem;
 		min-height: 0;
 		overflow-y: auto;
-		padding: 0.8rem 1rem 1rem;
+		/* Room under the last answer, so a highlight round it clears the bottom (ebot.vote's tours). */
+		padding: 0.8rem 1rem 2rem;
 		overscroll-behavior: contain;
 	}
 	/* Chat bubbles keep their rounded corners, as on the site's other chats. */
