@@ -8,7 +8,7 @@ It runs on a fictional GOTV canvass, Riverbend Votes, and a fictional voter regi
 
 What's in this repository:
 
-- **Web app**: SvelteKit and TypeScript (`web/`), a chat that shows the sources behind each number, office tabs, and a page on how it's tested.
+- **Web app**: SvelteKit and TypeScript (`web/`), a chat that shows the sources behind each number, a switch between the door to door canvassing and voter registration programs, office tabs, and a page on how it's tested.
 - **Backend**: Python and FastAPI, with read-only tools over Postgres and pgvector document search.
 - **Model**: a self-hosted open model through Ollama (qwen3.8:27b in the first results below), with Claude on the Anthropic API or Vertex AI, or any OpenAI-compatible API such as DeepSeek's, as a configuration switch.
 - **Infrastructure**: Terraform for Google Cloud in `infra/` (Cloud Run, Cloud SQL Postgres with pgvector, Secret Manager, Artifact Registry, per-service accounts) and Dockerfiles. Checked with `terraform validate` and a plan against a placeholder project; never applied, so nothing is deployed.
