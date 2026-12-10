@@ -99,7 +99,13 @@
 	$effect(() => {
 		void chips.length;
 		if (!row) return;
-		const ro = new ResizeObserver(measure);
+		// Measured on the next frame: the arrows it shows or hides change the row's size, and measuring
+		// inside the observer's own callback loops it (Safari logs "ResizeObserver loop completed").
+		let frame = 0;
+		const ro = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		ro.observe(row);
 		// A mouse wheel turned up or down over the row scrolls it sideways; at either end the page gets it back.
 		const el = row;
@@ -114,6 +120,7 @@
 		el.addEventListener('wheel', onWheel, { passive: false });
 		return () => {
 			ro.disconnect();
+			cancelAnimationFrame(frame);
 			el.removeEventListener('wheel', onWheel);
 		};
 	});
