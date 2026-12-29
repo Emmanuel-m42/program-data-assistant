@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { formatSeconds } from '#lib/api.ts';
+	import { changeIn, type AnswerView } from '#lib/chat.svelte.ts';
 	import { parseAnswer } from '#lib/markdown.ts';
 	import type { Source, ToolCall } from '#lib/types.ts';
 	import Rich from './Rich.svelte';
@@ -14,7 +14,8 @@
 		latencyMs,
 		model,
 		id,
-		testRun = false
+		testRun = false,
+		view = $bindable()
 	}: {
 		answer: string;
 		refused: boolean;
@@ -25,19 +26,37 @@
 		id: string;
 		/** A recorded answer: its time is how long the model took in the test run, not how long this page took. */
 		testRun?: boolean;
+		/** What's open in it, kept with the conversation. */
+		view: AnswerView;
 	} = $props();
 
 	let blocks = $derived(parseAnswer(answer, sources));
-	let highlighted: number | null = $state(null);
-	let sourcesOpen = $state(false);
+	let toolsEl: HTMLDetailsElement | undefined = $state();
+	let sourcesEl: HTMLDetailsElement | undefined = $state();
 
-	async function showSource(i: number) {
-		sourcesOpen = true;
-		highlighted = i;
-		await tick();
-		const el = document.getElementById(`${id}-source-${i}`)?.firstElementChild as HTMLElement | null;
-		el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-		el?.focus({ preventScroll: true });
+	// A number's chip: the sources open and its card comes into view in the chat, and only there (a
+	// scrollIntoView goes on up to the page around the app's frame).
+	function showSource(i: number) {
+		if (!sourcesEl) return;
+		const wasOpen = view.sources;
+		const card = () => document.getElementById(`${id}-source-${i}`)?.firstElementChild as HTMLElement | null;
+		changeIn(
+			sourcesEl,
+			() => {
+				view.sources = true;
+				view.lit = i;
+			},
+			() => (wasOpen ? [] : [sourcesEl?.querySelector('.cards') ?? null]),
+			card
+		);
+		card()?.focus({ preventScroll: true });
+	}
+
+	// Opened by hand here rather than by the browser, so the change and the slide are one.
+	function toggle(e: MouseEvent, el: HTMLDetailsElement | undefined, which: 'tools' | 'sources') {
+		if (!el) return;
+		e.preventDefault();
+		changeIn(el, () => (view[which] = !view[which]), () => (view[which] ? [el.querySelector('summary + *')] : []));
 	}
 
 	function argText(c: ToolCall): string {
@@ -70,8 +89,8 @@
 	</p>
 
 	{#if toolCalls.length}
-		<details class="tools">
-			<summary>Tools called ({toolCalls.length})</summary>
+		<details class="tools" bind:this={toolsEl} bind:open={view.tools}>
+			<summary onclick={(e) => toggle(e, toolsEl, 'tools')}>Tools called ({toolCalls.length})</summary>
 			<ol>
 				{#each toolCalls as c, i (i)}
 					<li>
@@ -86,12 +105,12 @@
 	{/if}
 
 	{#if sources.length}
-		<details class="sources" bind:open={sourcesOpen}>
-			<summary>Sources ({sources.length})</summary>
+		<details class="sources" bind:this={sourcesEl} bind:open={view.sources}>
+			<summary onclick={(e) => toggle(e, sourcesEl, 'sources')}>Sources ({sources.length})</summary>
 			<div class="cards">
 				{#each sources as s, i (i)}
 					<div id={`${id}-source-${i}`}>
-						<SourceCard source={s} index={i} highlighted={highlighted === i} />
+						<SourceCard source={s} index={i} highlighted={view.lit === i} />
 					</div>
 				{/each}
 			</div>
@@ -141,9 +160,11 @@
 	}
 	summary {
 		cursor: pointer;
-		font-size: 0.85rem;
-		color: var(--ink-soft);
 		padding: 0.25rem 0;
+		font-family: var(--display);
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--teal-dark);
 	}
 	summary:focus-visible {
 		outline: 2px solid var(--accent);
