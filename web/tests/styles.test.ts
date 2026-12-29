@@ -12,6 +12,10 @@ import { chromium, webkit, type Browser, type Frame as AppFrame } from 'playwrig
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** Opens a page that's still loading as the app starts, as over a real network: something in it is slow.
+ * Until it has loaded, WebKit won't ask for the same address twice, whatever came of the first time. */
+const STILL_LOADING = '?still-loading';
 let server: Server | undefined;
 let url = process.env.APP_URL ?? '';
 beforeAll(async () => {
@@ -19,8 +23,10 @@ beforeAll(async () => {
 	const build = join(import.meta.dirname, '../build');
 	const index = await readFile(join(build, 'index.html'));
 	server = createServer(async (request, response) => {
-		const path = new URL(request.url!, 'http://app').pathname;
+		const { pathname: path, search } = new URL(request.url!, 'http://app');
+		if (path === '/slow.png') return void setTimeout(() => response.writeHead(404).end(), 1500);
 		const file = await readFile(join(build, path)).catch(() => index);
+		if (search === STILL_LOADING) return void response.writeHead(200, { 'content-type': TYPES['.html'] }).end(`${file}`.replace('</body>', '<img src="/slow.png" alt="" style="display:none"></body>'));
 		response.writeHead(200, { 'content-type': file === index ? TYPES['.html'] : (TYPES[extname(path)] ?? 'application/octet-stream') }).end(file);
 	});
 	await new Promise<void>((up) => server!.listen(0, '127.0.0.1', up));
@@ -34,20 +40,20 @@ afterAll(() => {
 const PHONE = { width: 393, height: 695 };
 const LAPTOP = { width: 1280, height: 800 };
 /** The build's numbered files: 0 is the frame round every page, 2 the chat, 3 the offices. */
-const SHARED = /assets\/0\.[^/]*\.css$/;
-const CHAT = /assets\/2\.[^/]*\.css$/;
-const OFFICES = /assets\/3\.[^/]*\.css$/;
-const CHAT_SCRIPT = /nodes\/2\.[^/]*\.js$/;
+const SHARED = /assets\/0\.[^/]*\.css/;
+const CHAT = /assets\/2\.[^/]*\.css/;
+const OFFICES = /assets\/3\.[^/]*\.css/;
+const CHAT_SCRIPT = /nodes\/2\.[^/]*\.js/;
 
 interface How {
 	size: typeof PHONE;
 	framed: boolean;
+	loading?: boolean;
 	/** The files that fail, how many times, and how long the try after that takes. */
 	files: RegExp;
 	times: number;
 	slow?: number;
 }
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 describe.each([
 	['WebKit', webkit],
@@ -59,7 +65,8 @@ describe.each([
 	}, 60_000);
 	afterAll(() => browser?.close());
 
-	async function open({ size, framed, files, times, slow = 0 }: How) {
+	async function open({ size, framed, loading = false, files, times, slow = 0 }: How) {
+		const link = url + (loading ? STILL_LOADING : '');
 		const touch = size === PHONE;
 		const context = await browser.newContext({ viewport: size, isMobile: touch, hasTouch: touch });
 		const page = await context.newPage();
@@ -70,7 +77,7 @@ describe.each([
 			if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text());
 		});
 		await page.route(files, async (route) => {
-			const file = route.request().url();
+			const file = new URL(route.request().url()).pathname; // the second try's address has more to it
 			asked.set(file, (asked.get(file) ?? 0) + 1);
 			if (asked.get(file)! <= times) return route.fulfill({ status: 503, body: 'Not now' });
 			await wait(slow);
@@ -94,19 +101,20 @@ describe.each([
 			await page.route(around, (route) =>
 				route.fulfill({
 					contentType: 'text/html',
-					body: `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe name="app" src="${url}" style="display:block;border:0;width:100%;height:${size.height - 80}px"></iframe>`
+					body: `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe name="app" src="${link}" style="display:block;border:0;width:100%;height:${size.height - 80}px"></iframe>`
 				})
 			);
-			await page.goto(around);
-			app = page.frame('app')!;
-		} else await page.goto(url);
+			await page.goto(around, { waitUntil: 'commit' });
+			app = (await (await page.waitForSelector('iframe')).contentFrame())!;
+		} else await page.goto(link, { waitUntil: 'commit' });
 		return {
 			page,
 			app,
 			errors,
 			/** How often each of the files was asked for. */
 			asks: () => [...asked.values()],
-			seen: () => app.evaluate(() => (window as unknown as { seen: string[] }).seen),
+			/** What each frame so far has shown, up to one that's drawn after this is asked. */
+			seen: () => app.evaluate(() => new Promise<string[]>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done((window as unknown as { seen: string[] }).seen))))),
 			async answers() {
 				await app.locator('.chips .pill').first().click({ timeout: 6000 });
 				await app.locator('.log > .answer').first().waitFor({ timeout: 6000 });
@@ -118,8 +126,8 @@ describe.each([
 
 	const places = [
 		{ where: 'phone, opened directly', size: PHONE, framed: false },
-		{ where: "phone, in a site's frame", size: PHONE, framed: true },
-		{ where: 'laptop, opened directly', size: LAPTOP, framed: false },
+		{ where: "phone, in a site's frame, still loading", size: PHONE, framed: true, loading: true },
+		{ where: 'laptop, opened directly, still loading', size: LAPTOP, framed: false, loading: true },
 		{ where: "laptop, in a site's frame", size: LAPTOP, framed: true }
 	];
 	describe.each(places)('$where', (place) => {

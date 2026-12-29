@@ -18,11 +18,16 @@ function empty(link: HTMLLinkElement): boolean {
 	}
 }
 
-/** Asks for a stylesheet again, in the same place among the others: which rule wins depends on it. */
+/** Asks for a stylesheet again, in the same place among the others: which rule wins depends on it. By an
+ * address of its own: while a page is loading, WebKit can answer the same one from the failure it has. The
+ * failed link stays, or Vite would find the file missing and ask for it a third time. */
 function askAgain(link: HTMLLinkElement) {
 	if (asked.has(link.href)) return;
 	asked.add(link.href);
 	const again = link.cloneNode() as HTMLLinkElement;
+	const address = new URL(link.href);
+	address.search = 'again';
+	again.href = address.href;
 	const over = new Promise<void>((done) => {
 		again.addEventListener('load', () => done());
 		again.addEventListener('error', () => done());
@@ -31,7 +36,7 @@ function askAgain(link: HTMLLinkElement) {
 		coming.delete(over);
 	});
 	coming.add(over);
-	link.replaceWith(again);
+	link.after(again);
 }
 
 /** What a page waits for before it shows: the second tries under way, or nothing. */

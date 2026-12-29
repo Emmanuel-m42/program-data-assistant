@@ -16,7 +16,7 @@ let head: Link[];
 let app: EventTarget;
 class Link extends EventTarget {
 	constructor(
-		readonly href: string,
+		public href: string,
 		readonly sheet: { cssRules: string[] } | null,
 		readonly rel = 'stylesheet'
 	) {
@@ -25,8 +25,8 @@ class Link extends EventTarget {
 	cloneNode() {
 		return new Link(this.href, null, this.rel);
 	}
-	replaceWith(other: Link) {
-		head[head.indexOf(this)] = other;
+	after(other: Link) {
+		head.splice(head.indexOf(this) + 1, 0, other);
 	}
 }
 
@@ -74,10 +74,8 @@ describe('the stylesheets in the HTML', () => {
 		const bad = new Link(`${HERE}/shared.css`, sheet);
 		head = [before, bad, after];
 		styles.watchStyles();
-		expect(head.map((l) => l.href)).toEqual([before.href, bad.href, after.href]);
-		expect(head[0]).toBe(before);
-		expect(head[1]).not.toBe(bad);
-		expect(head[2]).toBe(after);
+		expect(head.map((l) => l.href)).toEqual([before.href, bad.href, `${bad.href}?again`, after.href]);
+		expect(head[1]).toBe(bad);
 		expect(styles.stylesComing()).toBeDefined();
 	});
 
@@ -85,7 +83,7 @@ describe('the stylesheets in the HTML', () => {
 		const links = [new Link(`${HERE}/shared.css`, LOADED), new Link('https://fonts.test/a.css', UNREADABLE), new Link(`${HERE}/icon.svg`, null, 'icon')];
 		head = [...links];
 		styles.watchStyles();
-		links.forEach((l, i) => expect(head[i]).toBe(l));
+		expect(head).toHaveLength(links.length);
 		expect(styles.stylesComing()).toBeUndefined();
 	});
 });
@@ -101,20 +99,17 @@ describe("a page's own stylesheet", () => {
 
 	it('opens the page without it and asks once more, however often it hears of it', () => {
 		expect(noStyles(bad.href)).toBe(true);
-		const again = head[1];
-		expect(again).not.toBe(bad);
-		expect(again.href).toBe(bad.href);
-		expect(head[0]).toBe(shared);
+		const asked = [shared.href, bad.href, `${bad.href}?again`];
+		expect(head.map((l) => l.href)).toEqual(asked);
 		expect(noStyles(bad.href)).toBe(true);
-		again.dispatchEvent(new Event('error'));
+		head[2].dispatchEvent(new Event('error'));
 		expect(noStyles(bad.href)).toBe(true);
-		expect(head).toEqual([shared, again]);
-		expect(head[1]).toBe(again);
+		expect(head.map((l) => l.href)).toEqual(asked);
 	});
 
 	it('opens the page when the link is already gone', () => {
 		expect(noStyles(`${HERE}/gone.css`)).toBe(true);
-		expect(head[1]).toBe(bad);
+		expect(head).toHaveLength(2);
 		expect(styles.stylesComing()).toBeUndefined();
 	});
 
@@ -125,7 +120,7 @@ describe("a page's own stylesheet", () => {
 		['no error', undefined]
 	])('lets the page fail on %s', (_, payload) => {
 		expect(failed(payload)).toBe(false);
-		expect(head[1]).toBe(bad);
+		expect(head).toHaveLength(2);
 		expect(styles.stylesComing()).toBeUndefined();
 	});
 });
@@ -167,8 +162,7 @@ describe("a page's wait", () => {
 
 it('starts with the app', async () => {
 	head = [new Link(`${HERE}/shared.css`, EMPTY)];
-	const [bad] = head;
 	await import('../hooks.client.ts');
-	expect(head[0]).not.toBe(bad);
-	expect(noStyles(bad.href)).toBe(true);
+	expect(head).toHaveLength(2);
+	expect(noStyles(head[0].href)).toBe(true);
 });
