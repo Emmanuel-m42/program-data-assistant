@@ -10,7 +10,7 @@ npm run dev            # http://localhost:5173, demo mode
 npm run check          # svelte-check
 npm test               # vitest
 npm run build          # static site in build/
-npm run test:browser   # the built app in WebKit: the chat never jumps or loses your place (npx playwright install webkit first)
+npm run test:browser   # the built app in WebKit and Chromium: the chat never jumps or loses your place, and opens without a stylesheet that won't load (npx playwright install webkit chromium first)
 ```
 
 ## Demo mode and live mode
@@ -25,6 +25,7 @@ npm run test:browser   # the built app in WebKit: the chat never jumps or loses 
 ## How it's built
 
 - `adapter-static` with an `index.html` fallback, so `build/` can be served by any static host.
+- A stylesheet that won't load is asked for once more, and a page waits up to two seconds for it before it shows without (`src/lib/styles.ts`). The chat works either way. A script that won't load still brings up the error page.
 - A switch in the header picks the program, Door to door canvassing (Riverbend Votes, the GOTV canvass) or Voter registration (Riverbend Registers). The Ask page shows that program's questions and keeps a conversation per program, and the Offices page its numbers. Registration questions are the `VR rate` category and any question about registrations (`src/lib/programs.ts`). The pick is kept in the browser, and `?program=registration` or `?program=canvass` opens on one.
 - Answers are parsed into tokens (paragraphs, bullets, bold, code, citations) and rendered as text nodes, never as HTML, so nothing in an answer can inject markup.
 - A citation like `[table:v_office_pace]` links to the rows source for that table; `[doc:qc-rules#gaps]` links to that passage.

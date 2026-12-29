@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { DEMO } from '#lib/api.ts';
 	import { easeIn, fadeIn } from '#lib/chat-scroll.ts';
 	import { program, setProgram } from '#lib/program.svelte.ts';
 	import { PROGRAM_KEYS, PROGRAMS } from '#lib/programs.ts';
+	import { stylesComing } from '#lib/styles.ts';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import '../app.css';
@@ -52,61 +54,66 @@
 	$effect(() => {
 		if (menuOpen) easeIn(menu);
 	});
+	// A stylesheet being asked for again: the first page isn't drawn until that's over, and the page on
+	// screen stays until the next one has its styles, so neither is seen moving into place.
+	onNavigate(() => stylesComing()?.then(() => {}));
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="window">
-	<aside class="side">
-		<div class="brand">
-			Program data assistant
-			<b>{showSwitch ? PROGRAMS[program.key].name : 'Both programs'}</b>
-		</div>
-		<nav aria-label="Sections">
-			<ul>
-				{#each links as l (l.href)}
-					<li><a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>{l.label}</a></li>
-				{/each}
-			</ul>
-		</nav>
-		<div class="health">
-			<span class="health-label">Refresh health</span>
-			<span><i aria-hidden="true"></i> {DEMO ? 'Recorded runs' : 'Live'}</span>
-			{#if home && !framed}<a class="home" href={home} target="_top">← {homeLabel}</a>{/if}
-		</div>
-	</aside>
-
-	<div class="main">
-		<header class="head" class:with-switch={showSwitch}>
-			<button type="button" class="menu-btn" aria-expanded={menuOpen} aria-controls="menu" onclick={() => (menuOpen = !menuOpen)}>
-				<span aria-hidden="true"><i></i><i></i><i></i></span>Menu
-			</button>
-			<h1>{current.title}</h1>
-			{#if showSwitch}
-				<div class="program-switch" role="group" aria-label="Program">
-					{#each PROGRAM_KEYS as p (p)}
-						<button type="button" aria-pressed={program.key === p} onclick={() => setProgram(p)}>{PROGRAMS[p].label}</button>
-					{/each}
-				</div>
-			{/if}
-		</header>
-		{#if menuOpen}
-			<nav class="menu" id="menu" aria-label="Sections" bind:this={menu}>
+{#await stylesComing() then}
+	<div class="window">
+		<aside class="side">
+			<div class="brand">
+				Program data assistant
+				<b>{showSwitch ? PROGRAMS[program.key].name : 'Both programs'}</b>
+			</div>
+			<nav aria-label="Sections">
 				<ul>
 					{#each links as l (l.href)}
 						<li><a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>{l.label}</a></li>
 					{/each}
-					{#if home && !framed}<li><a href={home} target="_top">← {homeLabel}</a></li>{/if}
 				</ul>
 			</nav>
-		{/if}
-		<main class="body" bind:this={body}>
-			{@render children()}
-		</main>
+			<div class="health">
+				<span class="health-label">Refresh health</span>
+				<span><i aria-hidden="true"></i> {DEMO ? 'Recorded runs' : 'Live'}</span>
+				{#if home && !framed}<a class="home" href={home} target="_top">← {homeLabel}</a>{/if}
+			</div>
+		</aside>
+
+		<div class="main">
+			<header class="head" class:with-switch={showSwitch}>
+				<button type="button" class="menu-btn" aria-expanded={menuOpen} aria-controls="menu" onclick={() => (menuOpen = !menuOpen)}>
+					<span aria-hidden="true"><i></i><i></i><i></i></span>Menu
+				</button>
+				<h1>{current.title}</h1>
+				{#if showSwitch}
+					<div class="program-switch" role="group" aria-label="Program">
+						{#each PROGRAM_KEYS as p (p)}
+							<button type="button" aria-pressed={program.key === p} onclick={() => setProgram(p)}>{PROGRAMS[p].label}</button>
+						{/each}
+					</div>
+				{/if}
+			</header>
+			{#if menuOpen}
+				<nav class="menu" id="menu" aria-label="Sections" bind:this={menu}>
+					<ul>
+						{#each links as l (l.href)}
+							<li><a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>{l.label}</a></li>
+						{/each}
+						{#if home && !framed}<li><a href={home} target="_top">← {homeLabel}</a></li>{/if}
+					</ul>
+				</nav>
+			{/if}
+			<main class="body" bind:this={body}>
+				{@render children()}
+			</main>
+		</div>
 	</div>
-</div>
+{/await}
 
 <style>
 	/* The whole screen, like a dashboard in its window: the page scrolls inside the body, so the
