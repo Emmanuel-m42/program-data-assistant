@@ -40,6 +40,14 @@ export default defineConfig({
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}']
 				}
+			},
+			// npm run test:browser: the built app in WebKit (tests/chat-place.test.ts). Not in npm test, which needs no browser.
+			{
+				test: {
+					name: 'browser',
+					environment: 'node',
+					include: ['tests/**/*.test.ts']
+				}
 			}
 		]
 	}

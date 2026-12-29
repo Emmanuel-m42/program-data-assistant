@@ -1,30 +1,33 @@
 <script lang="ts">
-	import { tick } from 'svelte';
-	import { ask, CATEGORIES, DEMO, NoRecordedAnswer, recorded, type Answered } from '#lib/api.ts';
+	import { untrack } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { CATEGORIES, DEMO, recorded } from '#lib/api.ts';
+	import { changeIn, chat, clear, hide, readPlace, show, submit, type Exchange } from '#lib/chat.svelte.ts';
 	import Answer from '#lib/components/Answer.svelte';
 	import { program } from '#lib/program.svelte.ts';
-	import { programOf, PROGRAMS, type ProgramKey } from '#lib/programs.ts';
-	import type { RecordedQuestion } from '#lib/types.ts';
+	import { programOf, PROGRAMS } from '#lib/programs.ts';
 
-	interface Exchange {
-		id: string;
-		question: string;
-		qid?: string; // the recorded question that answered it
-		status: 'loading' | 'done' | 'nomatch' | 'error';
-		answered?: Answered;
-		nearest?: RecordedQuestion[];
-		error?: string;
-		showBefore: boolean;
-	}
-
-	// One conversation per program; the switch in the title bar picks which one is on screen.
-	let threads: Record<ProgramKey, Exchange[]> = $state({ canvass: [], registration: [] });
-	let draft = $state('');
-	let busy = $state(false);
-	let n = 0;
+	// One conversation per program (chat.svelte.ts keeps them); the switch in the title bar picks which
+	// one is on screen, where he left it.
 	let log: HTMLDivElement | undefined = $state();
+	let switched = false;
+	$effect(() => {
+		const key = program.key;
+		const el = log;
+		if (!el) return;
+		untrack(() => show(el, key, switched));
+		switched = true;
+	});
+	$effect(() => hide);
+	// His place is read on the way out too: before the other program's conversation, or another page.
+	$effect.pre(() => {
+		void program.key;
+		untrack(readPlace);
+	});
+	beforeNavigate(readPlace);
 
-	const exchanges = $derived(threads[program.key]);
+	const busy = $derived(chat.busy);
+	const exchanges = $derived(chat.threads[program.key]);
 	const info = $derived(PROGRAMS[program.key]);
 	const pool = $derived(recorded.questions.filter((q) => programOf(q) === program.key));
 	// The suggested questions in the evals' category order; one already answered in this chat leaves the row.
@@ -35,55 +38,18 @@
 		).filter((q) => !asked.has(q.id))
 	);
 
-	// A recorded answer comes back after a short pause, like the other demos' chats.
-	const pause = () => new Promise((r) => setTimeout(r, DEMO ? 650 : 0));
-
-	async function submit(question: string, qid?: string) {
-		const q = question.trim();
-		if (q.length < 3 || busy) return;
-		busy = true;
-		draft = '';
-		// The answer lands in the conversation it was asked in, even if the program is switched meanwhile.
-		const thread = threads[program.key];
-		const from = pool;
-		const ex: Exchange = { id: `ex${++n}`, question: q, qid, status: 'loading', showBefore: false };
-		thread.push(ex);
-		const i = thread.length - 1;
-		await tick();
-		showLatest(ex.id);
-		try {
-			const [answered] = await Promise.all([ask(q, from), pause()]);
-			thread[i].answered = answered;
-			thread[i].qid = answered.recorded?.id ?? qid;
-			thread[i].status = 'done';
-		} catch (e) {
-			if (e instanceof NoRecordedAnswer) {
-				thread[i].status = 'nomatch';
-				thread[i].nearest = e.nearest;
-			} else {
-				thread[i].status = 'error';
-				thread[i].error = e instanceof Error ? e.message : String(e);
-			}
-		} finally {
-			busy = false;
-		}
-		await tick();
-		showLatest(ex.id);
-	}
-
-	// The question just asked goes to the top of the conversation, so its answer reads from the start.
-	function showLatest(id: string) {
-		const el = document.getElementById(id);
-		if (log && el) log.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' });
-	}
-
-	function clear() {
-		if (!busy) threads[program.key] = [];
-	}
+	const askThis = (question: string, qid?: string) => submit(question, program.key, pool, qid);
 
 	function onSubmit(e: SubmitEvent) {
 		e.preventDefault();
-		submit(draft);
+		askThis(chat.draft);
+	}
+
+	// Current or the first baseline's: the switch stays under the finger, the other answer eases in.
+	function showRun(ex: Exchange, before: boolean, button: HTMLElement) {
+		if (ex.showBefore === before) return;
+		const bubble = button.closest('.msg');
+		changeIn(button, () => (ex.showBefore = before), () => [bubble?.querySelector('.answer') ?? null]);
 	}
 
 	// The chip row scrolls sideways; arrows and fades at its ends say there's more.
@@ -99,6 +65,8 @@
 	$effect(() => {
 		void chips.length;
 		if (!row) return;
+		// As a chip leaves, at once: "More questions" going a frame later would move the log again.
+		measure();
 		// Measured on the next frame: the arrows it shows or hides change the row's size, and measuring
 		// inside the observer's own callback loops it (Safari logs "ResizeObserver loop completed").
 		let frame = 0;
@@ -137,10 +105,10 @@
 <div class="chat">
 	<div class="tools">
 		<p class="where"><span class="tag">{info.label}</span>{info.name}</p>
-		<button type="button" class="clear" onclick={clear} disabled={busy || !exchanges.length}>Clear chat</button>
+		<button type="button" class="clear" onclick={() => clear(program.key)} disabled={busy || !exchanges.length}>Clear chat</button>
 	</div>
 
-	<div class="log" bind:this={log} aria-live="polite">
+	<div class="log" bind:this={log} onscroll={readPlace} aria-live="polite">
 		<div class="msg bot note">
 			Ask me about {info.name}, a {info.kind}. Pick a question below or type your own: I answer from the program's data
 			and documents, and every number links to the rows or passage it came from.
@@ -160,7 +128,7 @@
 						The nearest ones:
 						<span class="nearest">
 							{#each ex.nearest as q (q.id)}
-								<button type="button" class="pill" disabled={busy} onclick={() => submit(q.question, q.id)}>{q.question}</button>
+								<button type="button" class="pill" disabled={busy} onclick={() => askThis(q.question, q.id)}>{q.question}</button>
 							{/each}
 						</span>
 					{:else}
@@ -177,8 +145,8 @@
 					{/if}
 					{#if a.recorded?.baseline}
 						<div class="toggle" role="group" aria-label="Which run to show">
-							<button type="button" aria-pressed={!ex.showBefore} onclick={() => (ex.showBefore = false)}>Current</button>
-							<button type="button" aria-pressed={ex.showBefore} onclick={() => (ex.showBefore = true)}>Before (first baseline)</button>
+							<button type="button" aria-pressed={!ex.showBefore} onclick={(e) => showRun(ex, false, e.currentTarget)}>Current</button>
+							<button type="button" aria-pressed={ex.showBefore} onclick={(e) => showRun(ex, true, e.currentTarget)}>Before (first baseline)</button>
 						</div>
 					{/if}
 					{#if ex.showBefore && a.recorded?.baseline}
@@ -192,6 +160,7 @@
 							latencyMs={b.latency_ms}
 							model="qwen2.5:7b on CPU (baseline)"
 							testRun
+							bind:view={ex.before}
 						/>
 					{:else}
 						{#if a.recorded && (a.recorded.eval.after?.pass ?? 1) < 1}
@@ -209,6 +178,7 @@
 							latencyMs={a.response.latency_ms}
 							model={a.response.model.replace(/^ollama\//, '')}
 							testRun={DEMO}
+							bind:view={ex.now}
 						/>
 					{/if}
 				</div>
@@ -226,7 +196,7 @@
 		{#if chips.length}
 			<div class="chips" bind:this={row} onscroll={measure} role="group" aria-label="Suggested questions">
 				{#each chips as q (q.id)}
-					<button type="button" class="pill" disabled={busy} onclick={() => submit(q.question, q.id)}>{q.question}</button>
+					<button type="button" class="pill" disabled={busy} onclick={() => askThis(q.question, q.id)}>{q.question}</button>
 				{/each}
 			</div>
 			{#if !atStart}<button type="button" class="page prev" aria-label="Earlier questions" onclick={() => page(-1)}>‹</button>{/if}
@@ -239,8 +209,8 @@
 	<!-- In demo mode a typed question gets the closest recorded answer, or an honest note when none is close. -->
 	<form class="ask" onsubmit={onSubmit}>
 		<label for="question" class="visually-hidden">Ask your own question</label>
-		<input id="question" type="text" bind:value={draft} placeholder={`Ask about ${info.name}`} autocomplete="off" maxlength="500" />
-		<button type="submit" disabled={busy || draft.trim().length < 3}>Send</button>
+		<input id="question" type="text" bind:value={chat.draft} placeholder={`Ask about ${info.name}`} autocomplete="off" maxlength="500" />
+		<button type="submit" disabled={busy || chat.draft.trim().length < 3}>Send</button>
 	</form>
 </div>
 
@@ -597,6 +567,8 @@
 		gap: 0.5rem;
 		padding: 0.6rem 1rem 0.8rem;
 		background: #fff;
+		/* White behind the row above while it slides to a new height (chat.svelte.ts). */
+		box-shadow: 0 -2.5rem 0 #fff;
 	}
 	.ask input {
 		flex: 1;

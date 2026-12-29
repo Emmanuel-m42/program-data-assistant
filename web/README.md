@@ -10,6 +10,7 @@ npm run dev            # http://localhost:5173, demo mode
 npm run check          # svelte-check
 npm test               # vitest
 npm run build          # static site in build/
+npm run test:browser   # the built app in WebKit: the chat never jumps or loses your place (npx playwright install webkit first)
 ```
 
 ## Demo mode and live mode

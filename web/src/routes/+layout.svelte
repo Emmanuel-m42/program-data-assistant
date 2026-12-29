@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { DEMO } from '#lib/api.ts';
+	import { easeIn, fadeIn } from '#lib/chat-scroll.ts';
 	import { program, setProgram } from '#lib/program.svelte.ts';
 	import { PROGRAM_KEYS, PROGRAMS } from '#lib/programs.ts';
 	import favicon from '#lib/assets/favicon.svg';
@@ -37,9 +39,18 @@
 	});
 
 	let menuOpen = $state(false);
+	let menu: HTMLElement | undefined = $state();
+	let body: HTMLElement | undefined = $state();
+	let opened = '';
 	$effect(() => {
-		void page.url.pathname;
+		const path = page.url.pathname;
 		menuOpen = false;
+		// Another page fades in where the last one was, rather than snapping in.
+		if (opened && opened !== path) fadeIn(untrack(() => body));
+		opened = path;
+	});
+	$effect(() => {
+		if (menuOpen) easeIn(menu);
 	});
 </script>
 
@@ -82,7 +93,7 @@
 			{/if}
 		</header>
 		{#if menuOpen}
-			<nav class="menu" id="menu" aria-label="Sections">
+			<nav class="menu" id="menu" aria-label="Sections" bind:this={menu}>
 				<ul>
 					{#each links as l (l.href)}
 						<li><a href={l.href} aria-current={here(l.href) ? 'page' : undefined}>{l.label}</a></li>
@@ -91,7 +102,7 @@
 				</ul>
 			</nav>
 		{/if}
-		<main class="body">
+		<main class="body" bind:this={body}>
 			{@render children()}
 		</main>
 	</div>
@@ -200,15 +211,13 @@
 		font-size: 13px;
 	}
 
+	/* The title bar, then the page. A phone's menu lies over the top of the page, as on the site's other
+	   dashboards, so opening it doesn't push the conversation down. */
 	.main {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 		min-width: 0;
 		min-height: 0;
-	}
-	.head,
-	.menu {
-		flex: none;
 	}
 	.head {
 		display: flex;
@@ -262,7 +271,7 @@
 		display: none;
 	}
 	.body {
-		flex: 1 1 auto;
+		grid-area: 2 / 1;
 		min-width: 0;
 		min-height: 0;
 		overflow-y: auto;
@@ -322,8 +331,13 @@
 		}
 		.menu {
 			display: block;
+			grid-area: 2 / 1;
+			align-self: start;
+			position: relative;
+			z-index: 2;
 			padding: 0 6px;
 			background: var(--teal-dark);
+			box-shadow: 0 8px 18px rgba(6, 36, 37, 0.22);
 		}
 		.menu ul {
 			margin: 6px 0;
