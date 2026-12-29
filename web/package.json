@@ -16,7 +16,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vitest --project unit",
 		"test:browser": "vitest --run --project browser",
-		"test": "npm run test:unit -- --run"
+		"test": "vitest --run --project unit"
 	},
 	"devDependencies": {
 		"@fontsource/ibm-plex-mono": "^5.3.0",

@@ -35,9 +35,12 @@ export default defineConfig({
 		projects: [
 			{
 				extends: './vite.config.ts',
+				resolve: { conditions: ['browser'] },
 				test: {
 					name: 'unit',
-					environment: 'node',
+					environment: './tests/client.ts',
+					server: { deps: { inline: ['svelte'] } }, // its browser build too, not Node's
+					testTimeout: 2000,
 					include: ['src/**/*.{test,spec}.{js,ts}']
 				}
 			},

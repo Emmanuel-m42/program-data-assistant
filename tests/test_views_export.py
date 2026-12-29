@@ -16,4 +16,4 @@ def test_views_export_matches_get_view_and_is_current():
     assert {d["id"] for d in data["documents"]} >= {"qc-rules#gaps", "program-plan#pace-and-projection"}
     # The copy the web app ships (uv run pda-views) is the same as the database's.
     shipped = json.loads((db.REPO / "web" / "src" / "lib" / "demo" / "views.json").read_text())
-    assert shipped == json.loads(json.dumps(data))
+    assert shipped == json.loads(json.dumps(data)), "views.json is behind the database: run `uv run pda-views`"

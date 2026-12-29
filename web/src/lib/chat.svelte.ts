@@ -3,7 +3,7 @@
 // back to where he was reading, and an answer on its way still lands.
 import { flushSync } from 'svelte';
 import { ask, DEMO, NoRecordedAnswer, type Answered } from './api';
-import { atRest, easeIn, fadeIn, followNewest, growFrom, newestTop, reduced, scrollBoxTo, slideFrom, stoodIn } from './chat-scroll';
+import { atRest, easeIn, fadeIn, followNewest, growFrom, newestTop, reduced, scrollBoxTo, slideFrom, stoodIn, touring } from './chat-scroll';
 import type { ProgramKey } from './programs';
 import type { RecordedQuestion } from './types';
 
@@ -206,7 +206,9 @@ export function changeIn(held: Element, change: () => void, fresh: () => (Elemen
 		const by = held.getBoundingClientRect().top - was.get(held)!;
 		if (Math.abs(by) >= 1) scrollBoxTo(el, el.scrollTop + by);
 	}
-	const ms = slideFrom(was, [...el.children, ...after(held, el)], el);
+	// On the tour a bubble is at its full height at once (growFrom), so what's under it is too: sliding
+	// there, it would pass over what has just opened.
+	const ms = touring() && !card ? 0 : slideFrom(was, [...el.children, ...after(held, el)], el);
 	if (!reduced()) {
 		growFrom(bubble, height, el, ms);
 		for (const f of fresh()) easeIn(f);
